@@ -118,6 +118,25 @@
   #picker .it .t{flex:1;font-size:13px}#picker .it .t small{display:block;color:var(--muted)}
   #picker .it button{background:var(--dark);color:#fff;border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600}
   .oos{color:#b91c1c}
+  /* Informações para a IA */
+  #kb{flex:1;overflow-y:auto;padding:14px;background:var(--bg)}
+  #kb .hint{font-size:13px;color:var(--muted);margin:0 2px 12px;line-height:1.4}
+  .topic{background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:10px;cursor:pointer;box-shadow:0 1px 0 var(--line)}
+  .topic b{display:block;font-size:16px}.topic span{display:block;color:var(--muted);font-size:14px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #kbform{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+  #kbform input,#kbform textarea{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;width:100%}
+  #kbform textarea{min-height:240px;resize:vertical;line-height:1.4}
+  #kbform .row{display:flex;gap:10px}
+  #kbform .save{flex:1;background:var(--dark);color:#fff;border-radius:14px;padding:14px;font-weight:600}
+  #kbform .del{color:#b91c1c;padding:14px;font-weight:600}
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:18px 16px calc(16px + var(--bottom))}
+  .sheet h3{margin:0 0 4px;font-size:18px}.sheet p{margin:0 0 12px;color:var(--muted);font-size:14px}
+  .sheet .opt{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:14px;background:var(--soft);margin-bottom:8px;font-weight:600}
+  .sheet textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:60px;margin-bottom:10px}
+  .sheet .cancel{display:block;width:100%;padding:12px;color:var(--muted);font-weight:600}
+  .export{display:block;width:100%;margin-top:18px;padding:14px;border-radius:14px;background:#fff;border:1px dashed #d4d4d8;font-weight:600}
+  .addbtn{background:var(--brand);color:#111;border-radius:99px;padding:8px 14px;font-weight:700;font-size:14px;flex:none}
 
   @media (max-width:760px){
     #app{grid-template-columns:minmax(0,1fr)}
@@ -146,6 +165,7 @@
       <div class="row">
         <h1>Conversas</h1>
         <select id="store"></select>
+        <button id="kbtn" class="iconbtn" title="Informações para a IA" aria-label="Informações para a IA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></button>
         <button id="logout" class="iconbtn" title="Sair" aria-label="Sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
       </div>
     </div>
@@ -335,7 +355,7 @@ function renderHead() {
   $("#chathead").innerHTML = `
     <button id="back" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
     ${avatar(c, "sm")}
-    <div class="info"><b>${esc(nameOf(c))}</b><span>${STATUS[c.status]}${page ? " · " + page : ""}</span></div>
+    <div class="info"><b>${esc(nameOf(c))}</b><span>${STATUS[c.status]}${c.visitor_phone ? ` · <a href="tel:${esc(c.visitor_phone)}">${esc(c.visitor_phone)}</a>` : ""}${page ? " · " + page : ""}</span></div>
     <div id="menu"><button class="iconbtn" aria-label="Opções"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <div class="dd">
         ${c.status !== "open" ? '<button data-s="open">Assumir conversa</button>' : ""}
@@ -344,14 +364,30 @@ function renderHead() {
       </div></div>`;
   $("#takeover").innerHTML = c.status === "waiting"
     ? '<div class="takeover"><span>Cliente aguardando uma pessoa.</span><button data-s="open">Assumir</button></div>' : "";
-  document.querySelectorAll("#chathead button[data-s], #takeover button[data-s]").forEach((b) => b.onclick = () => { $("#menu").classList.remove("open"); setStatus(b.dataset.s); });
+  document.querySelectorAll("#chathead button[data-s], #takeover button[data-s]").forEach((b) => b.onclick = () => { $("#menu").classList.remove("open"); b.dataset.s === "closed" ? askResolution() : setStatus(b.dataset.s); });
   $("#menu .iconbtn").onclick = (e) => { e.stopPropagation(); $("#menu").classList.toggle("open"); };
   $("#back").onclick = () => { document.documentElement.style.setProperty("--list", "flex"); document.documentElement.style.setProperty("--chat", "none"); current = null; renderList(); };
 }
 document.addEventListener("click", () => $("#menu")?.classList.remove("open"));
 
-async function setStatus(s) {
-  const patch = { status: s, assigned_agent: s === "open" ? me.id : null };
+// Ao encerrar, a equipe marca como a conversa terminou (fica guardado para a IA aprender depois).
+const RESOLUTIONS = [["sold", "Vendeu"], ["answered", "Dúvida respondida"], ["lead", "Contato para retornar"], ["no_reply", "Cliente não respondeu"], ["other", "Outro"]];
+function askResolution() {
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet"><h3>Encerrar conversa</h3><p>Como terminou? Isso fica guardado no histórico.</p>
+    ${RESOLUTIONS.map(([k, l]) => `<button class="opt" data-r="${k}">${l}</button>`).join("")}
+    <textarea placeholder="Observação (opcional)"></textarea><button class="cancel">Cancelar</button></div>`;
+  document.body.appendChild(bg);
+  bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
+  bg.querySelector(".cancel").onclick = () => bg.remove();
+  bg.querySelectorAll(".opt").forEach((b) => b.onclick = async () => {
+    const notes = bg.querySelector("textarea").value.trim() || null;
+    bg.remove(); await setStatus("closed", { resolution: b.dataset.r, notes });
+  });
+}
+
+async function setStatus(s, extra = {}) {
+  const patch = { status: s, assigned_agent: s === "open" ? me.id : null, ...extra };
   const { error } = await sb.from("conversations").update(patch).eq("id", current.id);
   if (error) return alert(error.message);
   Object.assign(current, patch); renderHead(); loadConvs();
@@ -406,6 +442,66 @@ async function sendCard(p, btn) {
   btn.disabled = false;
   if (error) return alert("Erro ao enviar: " + error.message);
   ta.value = ""; btn.textContent = "Enviado ✓"; setTimeout(() => { btn.textContent = "Enviar"; }, 2000);
+}
+
+// ---------- Informações para a IA (tópicos que o robô usa para responder) ----------
+let topics = [];
+$("#kbtn").onclick = () => openKnowledge();
+function showPane() { document.documentElement.style.setProperty("--list", "none"); document.documentElement.style.setProperty("--chat", "flex"); }
+function backToList() { document.documentElement.style.setProperty("--list", "flex"); document.documentElement.style.setProperty("--chat", "none"); }
+const BACK = '<button id="back" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>';
+async function openKnowledge() {
+  current = null; renderList(); showPane();
+  $("#chat").innerHTML = `<div id="chathead">${BACK}<div class="info"><b>Informações para a IA</b><span>O robô usa estes tópicos para responder</span></div><button class="addbtn" id="kadd">+ Novo</button></div>
+    <div id="kb"><p class="hint">Escreva aqui o que a IA precisa saber: frete por região, horário da loja, garantia, test ride, promoções... Ela usa estes textos quando atende fora do horário.</p><div id="klist"><div class="empty">Carregando...</div></div>
+    <button class="export" id="kexport">⬇ Baixar todas as conversas (planilha)</button></div>`;
+  $("#back").onclick = backToList;
+  $("#kadd").onclick = () => editTopic(null);
+  $("#kexport").onclick = exportConversations;
+  const { data, error } = await sb.from("knowledge").select("*").eq("store_id", storeId).order("title");
+  if (error) { $("#klist").innerHTML = `<div class="empty">Erro: ${esc(error.message)}</div>`; return; }
+  topics = data ?? [];
+  $("#klist").innerHTML = topics.length ? topics.map((t, i) => `<div class="topic" data-i="${i}"><b>${esc(t.title)}</b><span>${esc(t.body)}</span></div>`).join("")
+    : `<div class="empty">${ICON_EMPTY}Nenhum tópico ainda. Toque em "+ Novo".</div>`;
+  document.querySelectorAll(".topic").forEach((el) => el.onclick = () => editTopic(topics[el.dataset.i]));
+}
+// Planilha (CSV) com todas as conversas da loja: uma linha por conversa, com a transcrição completa.
+async function exportConversations() {
+  const btn = $("#kexport"); btn.textContent = "Preparando..."; btn.disabled = true;
+  const rows = []; let from = 0;
+  while (true) {
+    const { data, error } = await sb.from("chat_transcripts").select("*").eq("store_id", storeId).order("created_at").range(from, from + 499);
+    if (error) { btn.textContent = "Erro: " + error.message; btn.disabled = false; return; }
+    rows.push(...data); if (data.length < 500) break; from += 500;
+  }
+  const cols = ["created_at","closed_at","status","resolution","notes","visitor_name","visitor_email","visitor_phone","page_url","message_count","answered_by_team","answered_by_ai","transcript"];
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = "﻿" + [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `conversas-to-land-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  btn.textContent = `⬇ Baixar todas as conversas (${rows.length})`; btn.disabled = false;
+}
+function editTopic(t) {
+  $("#chat").innerHTML = `<div id="chathead">${BACK}<div class="info"><b>${t ? "Editar tópico" : "Novo tópico"}</b><span>Informações para a IA</span></div></div>
+    <form id="kbform"><input id="ktitle" placeholder="Título (ex.: Frete para Melbourne)" required value="${esc(t?.title ?? "")}">
+      <textarea id="kbody" placeholder="Informação que a IA deve usar para responder">${esc(t?.body ?? "")}</textarea>
+      <div class="row">${t ? '<button type="button" class="del" id="kdel">Apagar</button>' : ""}<button class="save">Salvar</button></div>
+      <div id="kerr" style="color:#b91c1c;font-size:14px"></div></form>`;
+  $("#back").onclick = openKnowledge;
+  $("#kbform").onsubmit = async (e) => {
+    e.preventDefault();
+    const row = { store_id: storeId, title: $("#ktitle").value.trim(), body: $("#kbody").value.trim(), updated_at: new Date().toISOString() };
+    const { error } = t ? await sb.from("knowledge").update(row).eq("id", t.id) : await sb.from("knowledge").insert(row);
+    if (error) return ($("#kerr").textContent = "Erro ao salvar: " + error.message);
+    openKnowledge();
+  };
+  if (t) $("#kdel").onclick = async () => {
+    if (!confirm("Apagar o tópico \"" + t.title + "\"?")) return;
+    const { error } = await sb.from("knowledge").delete().eq("id", t.id);
+    if (error) return ($("#kerr").textContent = "Erro ao apagar: " + error.message);
+    openKnowledge();
+  };
 }
 
 function onMessage(m) {
